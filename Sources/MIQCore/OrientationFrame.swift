@@ -33,34 +33,54 @@ public struct OrientationFrame: Sendable, Hashable {
     public var code: String { axes.map(\.letter).joined() }
 
     /// Build a frame from three sform-style row vectors (one per world axis: x, y, z).
-    /// Each storage axis's anatomical role is determined by the dominant component
-    /// of its column across the three rows. Returns nil when any column is
-    /// all-zero or when two columns map to the same anatomical axis.
+    /// Storage axes are the columns. The largest remaining |direction cosine| is
+    /// assigned first and each world axis is used once, so double-oblique scans whose
+    /// columns share a dominant world axis still resolve (as in nibabel's
+    /// `io_orientation`). Returns nil when the columns don't span three dimensions
+    /// (zero, parallel or non-finite).
     public static func from(
         srowX: [Float],
         srowY: [Float],
         srowZ: [Float],
         source: OrientationSource
     ) -> OrientationFrame? {
-        var axes: [StorageAxisOrientation] = []
-        axes.reserveCapacity(3)
-        for col in 0..<3 {
-            let v = (
-                x: srowX[safe: col] ?? 0,
-                y: srowY[safe: col] ?? 0,
-                z: srowZ[safe: col] ?? 0
-            )
-            if v.x * v.x + v.y * v.y + v.z * v.z == 0 { return nil }
-            axes.append(anatomy(of: v))
+        // Unit columns, so voxel size doesn't influence the assignment. Double keeps
+        // nearly equal Float components from rounding into ties.
+        let columns = (0..<3).map { col -> [Double] in
+            let v = [srowX, srowY, srowZ].map { Double($0[safe: col] ?? 0) }
+            let norm = v.reduce(0) { $0 + $1 * $1 }.squareRoot()
+            return v.map { $0 / norm }
         }
-        guard Set(axes.map { $0.axis }).count == axes.count else { return nil }
-        return OrientationFrame(axes: axes, source: source)
+        let (a, b, c) = (columns[0], columns[1], columns[2])
+        let determinant = a[0] * (b[1] * c[2] - b[2] * c[1])
+            - a[1] * (b[0] * c[2] - b[2] * c[0])
+            + a[2] * (b[0] * c[1] - b[1] * c[0])
+        // A zero column gives NaN, which fails this check too.
+        guard abs(determinant) > 0.01 else { return nil }
+
+        let worldAxes: [AnatomicalAxis] = [.rightLeft, .anteriorPosterior, .superiorInferior]
+        var axes = [StorageAxisOrientation?](repeating: nil, count: 3)
+        var freeRows = [0, 1, 2]
+        while !freeRows.isEmpty {
+            var best = (col: 0, row: 0, magnitude: -1.0)
+            for col in 0..<3 where axes[col] == nil {
+                for row in freeRows where abs(columns[col][row]) > best.magnitude {
+                    best = (col, row, abs(columns[col][row]))
+                }
+            }
+            axes[best.col] = StorageAxisOrientation(
+                axis: worldAxes[best.row],
+                positive: columns[best.col][best.row] >= 0
+            )
+            freeRows.removeAll { $0 == best.row }
+        }
+        return OrientationFrame(axes: axes.compactMap { $0 }, source: source)
     }
 
     /// Build a frame from a NIfTI qform quaternion. `qfac` is `pixdim[0]`'s sign
     /// (+1 or -1) — the spec reflects the k-axis when `qfac < 0`. Caller must
-    /// only invoke this when `qform_code > 0`; passing all-zero `b/c/d` with
-    /// `qfac = 0` will fail the distinct-axes check and return nil.
+    /// only invoke this when `qform_code > 0`: all-zero `b/c/d` is the identity
+    /// rotation, not a missing one.
     public static func fromQuaternion(b: Float, c: Float, d: Float, qfac: Float) -> OrientationFrame? {
         let rows = quaternionRows(b: b, c: c, d: d, qfac: qfac)
         return from(srowX: rows[0], srowY: rows[1], srowZ: rows[2], source: .qform)
@@ -92,23 +112,5 @@ public struct OrientationFrame: Sendable, Hashable {
             [r10, r11, r12],
             [r20, r21, r22]
         ]
-    }
-
-    // MARK: - Helpers (mirror OrientationResolver's logic; kept local so the
-    // resolver remains the single owner of slice planning while this type owns
-    // header-derived orientation construction.)
-
-    private static func anatomy(of v: (x: Float, y: Float, z: Float)) -> StorageAxisOrientation {
-        let ax = abs(v.x)
-        let ay = abs(v.y)
-        let az = abs(v.z)
-
-        if ax >= ay && ax >= az {
-            return StorageAxisOrientation(axis: .rightLeft, positive: v.x >= 0)
-        }
-        if ay >= ax && ay >= az {
-            return StorageAxisOrientation(axis: .anteriorPosterior, positive: v.y >= 0)
-        }
-        return StorageAxisOrientation(axis: .superiorInferior, positive: v.z >= 0)
     }
 }
