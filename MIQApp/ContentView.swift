@@ -970,7 +970,7 @@ struct ContentView: View {
                         }
                     } label: {
                         RowTitle(title: "Skip large (compressed) files",
-                                 info: "Compressed MGH, MIF, NRRD and MetaImage files over this size keep Finder's standard icon: drawing their thumbnail means decompressing or reading the whole file, which takes seconds per file. Large compressed NIfTI files are not affected, because MIQ reads only their first volume. On network volumes, large uncompressed MGH and MIF files are skipped too.")
+                                 info: "Compressed files over this size keep Finder's standard icon: drawing their thumbnail means decompressing or reading the whole file, which takes seconds per file. For 4D NIfTI files, the size per volume counts, because MIQ reads only the first one. On network volumes, large uncompressed files are skipped too.")
                     }
                     Toggle(isOn: $showThumbnailsOnNetworkVolumes) {
                         RowTitle(title: "Include network volumes",

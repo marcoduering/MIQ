@@ -142,6 +142,27 @@ extension MIQParser {
         )
     }
 
+    // MARK: - Thumbnail gate
+
+    /// How many volume-0-sized blocks a NIfTI file holds, from its header alone: the
+    /// product of dimensions 4 and up, not `MIQHeader.volumes`, which would call a
+    /// warp field (x, y, z, 1, 3) one volume. Reads only the start of the file.
+    /// `nil` if that fails.
+    public static func niftiVolumeCount(at url: URL, kind: MIQFileKind) -> Int? {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? handle.close() }
+        guard let prefix = try? handle.read(upToCount: 64 * 1024) else { return nil }
+        return niftiVolumeCount(prefix: prefix, compressed: kind.isCompressed)
+    }
+
+    static func niftiVolumeCount(prefix: Data, compressed: Bool) -> Int? {
+        // 1 KB covers the longer NIfTI-2 header (540 bytes). The capped inflate
+        // accepts input cut off mid-stream.
+        guard let start = compressed ? try? MIQBinaryReader.gunzip(prefix, maxOutputBytes: 1024) : prefix,
+              let header = try? MIQParser().parseNiftiHeader(from: start) else { return nil }
+        return header.dimensions.dropFirst(3).reduce(1, *)
+    }
+
     // MARK: - Shared helpers
 
     private struct SformFields {

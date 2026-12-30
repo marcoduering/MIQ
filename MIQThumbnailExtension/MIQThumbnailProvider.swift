@@ -40,14 +40,19 @@ final class MIQThumbnailProvider: QLThumbnailProvider {
         }
 
         // A large file whose centre slice needs a full read/decompression would
-        // cost one full gunzip per icon. Only a large local NRRD/MetaImage pays the
-        // header probe: its extension doesn't say whether the payload is compressed.
+        // cost one full gunzip per icon. Only large files pay a header probe: a local
+        // NRRD/MetaImage, whose extension doesn't say whether the payload is
+        // compressed, and a compressed or remote NIfTI, for its number of volumes.
         let fileSize = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize
         let threshold = MIQConfig.thumbnailSizeLimitBytes
         let hasRawPayload = kind.headerDecidesCompression && isLocal && (fileSize ?? 0) > threshold
             && MIQParser.hasRawPayload(at: url, kind: kind)
+        let probesNifti = kind == .niiGz || (kind == .nii && !isLocal)
+        let niftiVolumeCount = probesNifti && (fileSize ?? 0) > threshold
+            ? MIQParser.niftiVolumeCount(at: url, kind: kind)
+            : nil
         if kind.declinesThumbnail(fileSizeBytes: fileSize, isLocal: isLocal, thresholdBytes: threshold,
-                                  hasRawPayload: hasRawPayload) {
+                                  hasRawPayload: hasRawPayload, niftiVolumeCount: niftiVolumeCount) {
             logger.notice("declining thumbnail for large \(kind.displayName, privacy: .public) file (\((fileSize ?? 0) / 1_048_576, privacy: .public) MB): \(url.lastPathComponent, privacy: .private(mask: .hash))")
             handler(nil, nil)
             return

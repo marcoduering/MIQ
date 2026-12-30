@@ -50,16 +50,24 @@ public enum MIQFileKind: Sendable, CaseIterable {
     /// the system icon) rather than parse it. A thumbnail is spawned per visible
     /// icon, so a folder of large 4D `.mif.gz`/`.mgz` would otherwise fully
     /// decompress one file per icon. Declines only when rendering the centre
-    /// slice would pull the whole file: a non-boundable kind over `thresholdBytes`
+    /// slice would pull the whole file: a non-NIfTI kind over `thresholdBytes`
     /// that is compressed, is a `.nrrd`/`.mha` not confirmed raw, or sits on a
     /// network volume. Local uncompressed MGH/MIF, and a local `.nrrd`/`.mha` the
     /// caller has confirmed raw (`hasRawPayload`, from `MIQParser.hasRawPayload(at:kind:)`
     /// — the header, not the extension, decides), are memory-mapped, so size costs
     /// them nothing. An unknown size (`nil`) never declines.
+    ///
+    /// NIfTI reads only volume 0, so its limit applies to the file size *per volume*:
+    /// a large 4D series renders, a large 3D file (whose volume 0 is the whole file)
+    /// declines, unless it is local and uncompressed. `niftiVolumeCount` comes from
+    /// `MIQParser.niftiVolumeCount(at:kind:)`; `nil` (a failed probe) declines.
     public func declinesThumbnail(fileSizeBytes: Int?, isLocal: Bool, thresholdBytes: Int,
-                                  hasRawPayload: Bool = false) -> Bool {
-        guard !supportsBoundedNetworkRead,
-              let fileSizeBytes, fileSizeBytes > thresholdBytes else { return false }
+                                  hasRawPayload: Bool = false, niftiVolumeCount: Int? = nil) -> Bool {
+        guard let fileSizeBytes, fileSizeBytes > thresholdBytes else { return false }
+        if self == .nii || self == .niiGz {
+            guard isCompressed || !isLocal else { return false }
+            return fileSizeBytes / max(1, niftiVolumeCount ?? 1) > thresholdBytes
+        }
         return isCompressed || (headerDecidesCompression && !hasRawPayload) || !isLocal
     }
 

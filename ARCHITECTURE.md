@@ -33,7 +33,7 @@ Shared by file membership, not a module: `MIQImageBridge.swift` (all three app t
 - A full `.nii.gz` decompression sizes its buffer from the header, because growing a `Data` commits up to twice the size.
 - Network reads are chunked, cancelable and I/O-throttled (`IOPOL_THROTTLE`), one at a time, newest request first. A preview on screen never loses its file; only reads no preview wants are dropped. Throttling is per thread, so a throttled read must contain no `await`.
 - Read-ahead (`F_RDADVISE`) is for the preview's local reads only. Keep the compressed read-ahead lead small; `ReadAheadTests` pin the ranges.
-- The thumbnail extension never reads ahead and declines files over the thumbnail size limit whose centre slice would need a full read or decompression.
+- The thumbnail extension never reads ahead and declines files over the thumbnail size limit whose centre slice would need a full read or decompression. NIfTI reads only volume 0, so there the limit applies to the file size divided by the number of volumes (all dimensions from the 4th).
 - The MainActor does no parsing or pixel work, and detached tasks create no `NSImage` (it is not `Sendable`).
 - Closed decisions: no alternative decompressor (system zlib is as fast and keeps capped, cancelable inflate), and no disk-backed preview cache (rendered slices are patient data).
 - Measure parsing, slicing, windowing or decompression changes with `PerformanceBaselineTests` (`MIQ_PERF=1`, release build).
