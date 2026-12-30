@@ -12,6 +12,12 @@ final class MIQPreviewBundle: NSObject {
     /// once rather than only after the interactive state is re-read.
     let volumeCount: Int
 
+    /// Bitmap bytes (RGBA), the cost `MIQPreviewCache` counts against its limit.
+    /// `MIQImageBridge` makes the images at one point per pixel.
+    var cost: Int {
+        slices.values.reduce(0) { $0 + Int($1.size.width) * Int($1.size.height) * 4 }
+    }
+
     init(slices: [SlicePlane: NSImage],
          orientations: [SlicePlane: SliceOrientationLabels],
          metadataEntries: [MetadataEntry],
@@ -24,14 +30,21 @@ final class MIQPreviewBundle: NSObject {
 }
 
 enum MIQPreviewCache {
-    private nonisolated(unsafe) static let cache = NSCache<NSString, MIQPreviewBundle>()
+    /// About 20 files at the largest slice size (three 512 × 512 RGBA slices each).
+    private static let costLimitBytes = 64 * 1024 * 1024
+
+    private nonisolated(unsafe) static let cache: NSCache<NSString, MIQPreviewBundle> = {
+        let cache = NSCache<NSString, MIQPreviewBundle>()
+        cache.totalCostLimit = costLimitBytes
+        return cache
+    }()
 
     static func bundle(for key: String) -> MIQPreviewBundle? {
         return cache.object(forKey: key as NSString)
     }
 
     static func insert(_ bundle: MIQPreviewBundle, for key: String) {
-        cache.setObject(bundle, forKey: key as NSString)
+        cache.setObject(bundle, forKey: key as NSString, cost: bundle.cost)
     }
 
     /// Key derivable without parsing. File path + mtime uniquely identifies

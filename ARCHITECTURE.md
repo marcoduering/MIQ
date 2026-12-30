@@ -57,6 +57,7 @@ Shared by file membership, not a module: `MIQImageBridge.swift` (all three app t
 
 **Preview cache**
 - `MIQPreviewCache.makeKey` must include every setting that changes cold-preview pixels. Today: path, mtime, max dimension, both percentiles, orientation, segmentation colouring. `perVolumeIntensityWindow` is excluded because it only affects volumes after 0. Layout-only settings stay out of `RenderingOptions`.
+- The cache is in memory only and limited to 64 MB of bitmap bytes (`totalCostLimit`; a file costs up to about 3 MB).
 
 **Adding a format** (`MIQParser+MetaImage.swift` is the latest example)
 1. `MIQFileKind` case and its switches.
