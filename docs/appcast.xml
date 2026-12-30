@@ -3,6 +3,45 @@
     <channel>
         <title>MIQ</title>
         <item>
+            <title>1.8.1</title>
+            <pubDate>Wed, 30 Dec 2026 15:46:01 +0100</pubDate>
+            <link>https://miq.marco-duering.net/</link>
+            <sparkle:fullReleaseNotesLink>https://github.com/marcoduering/MIQ/releases</sparkle:fullReleaseNotesLink>
+            <sparkle:version>1.8.1</sparkle:version>
+            <sparkle:shortVersionString>1.8.1</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <description>&lt;style&gt;
+body { line-height: 1.45; margin: 10px 12px; }
+h1, h2, h3 { font-size: 1em; font-weight: 600; margin: 14px 0 4px; }
+h1:first-child, h2:first-child, h3:first-child, p:first-child { margin-top: 0; }
+p { margin: 0 0 8px; }
+ul, ol { margin: 0 0 10px; padding-left: 20px; }
+li { margin: 2px 0; }
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.92em; background: rgba(128,128,128,.14);
+  border-radius: 3px; padding: 1px 4px;
+}
+&lt;/style&gt;
+&lt;p dir="auto"&gt;&lt;strong&gt;Performance improvements:&lt;/strong&gt;&lt;/p&gt;
+&lt;ul dir="auto"&gt;
+&lt;li&gt;Stepping through the volumes of a very large 4D &lt;code class="notranslate"&gt;.nii.gz&lt;/code&gt; uses up to 50% less memory.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p dir="auto"&gt;&lt;strong&gt;Fixes:&lt;/strong&gt;&lt;/p&gt;
+&lt;ul dir="auto"&gt;
+&lt;li&gt;Double-oblique scans no longer lose their orientation labels (&lt;a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="6716401419" data-permission-text="Title is private" data-url="https://github.com/marcoduering/MIQ/issues/13" data-hovercard-type="issue" data-hovercard-url="/marcoduering/MIQ/issues/13/hovercard" href="https://github.com/marcoduering/MIQ/issues/13"&gt;#13&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Spacing shows a third decimal when needed (0.797 instead of 0.80) and uses the unit from the NIfTI header instead of always "mm".&lt;/li&gt;
+&lt;li&gt;Fixed an invalid memory read in extremely large images when the upper intensity percentile is set to 100.&lt;/li&gt;
+&lt;li&gt;The thumbnail size limit (Settings ▸ Thumbnails) now also covers large 3D NIfTI files that are compressed or on a network volume. They keep Finder's standard icon.&lt;/li&gt;
+&lt;li&gt;The preview cache no longer grows beyond 64 MB.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p dir="auto"&gt;&lt;strong&gt;Other:&lt;/strong&gt;&lt;/p&gt;
+&lt;ul dir="auto"&gt;
+&lt;li&gt;4D NIfTI files that are compressed or on a network volume can no longer be stepped through if the whole series would take more than half of your Mac's memory. The preview stays on the first volume, and the Volumes row says "too large".&lt;/li&gt;
+&lt;/ul&gt;</description>
+            <enclosure url="https://github.com/marcoduering/MIQ/releases/download/v1.8.1/MIQ.app.zip" length="4824551" type="application/octet-stream" sparkle:edSignature="O5oh6BcQoACXwe+mGQq7YLojeQC+/EEKEsHHXa3wrEPp5uXnfr5bWAJcGggh4fEXn5W9vPLUig+OSV4TCuUjCw==" />
+        </item>
+        <item>
             <title>1.8.0</title>
             <pubDate>Sat, 31 Oct 2026 14:31:30 +0100</pubDate>
             <link>https://miq.marco-duering.net/</link>
@@ -62,38 +101,6 @@ code {
 &lt;li&gt;Update check reminder in the preview windows. Displays a reminder if the last update check through the main app was more than 30 days ago.&lt;/li&gt;
 &lt;/ul&gt;</description>
             <enclosure url="https://github.com/marcoduering/MIQ/releases/download/v1.7.1/MIQ.app.zip" length="4658003" type="application/octet-stream" sparkle:edSignature="99690y3gcFRez4TL8t3gYHCoPmDI+no5mAOXRPkd70csJ0Q8aooQghxPZ9z+faC8ZPVwa19rosJKckxnhvybDg==" />
-        </item>
-        <item>
-            <title>1.7.0</title>
-            <pubDate>Thu, 22 Oct 2026 20:09:16 +0200</pubDate>
-            <link>https://miq.marco-duering.net/</link>
-            <sparkle:fullReleaseNotesLink>https://github.com/marcoduering/MIQ/releases</sparkle:fullReleaseNotesLink>
-            <sparkle:version>1.7.0</sparkle:version>
-            <sparkle:shortVersionString>1.7.0</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <description>&lt;style&gt;
-body { line-height: 1.45; margin: 10px 12px; }
-h1, h2, h3 { font-size: 1em; font-weight: 600; margin: 14px 0 4px; }
-h1:first-child, h2:first-child, h3:first-child, p:first-child { margin-top: 0; }
-p { margin: 0 0 8px; }
-ul, ol { margin: 0 0 10px; padding-left: 20px; }
-li { margin: 2px 0; }
-code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.92em; background: rgba(128,128,128,.14);
-  border-radius: 3px; padding: 1px 4px;
-}
-&lt;/style&gt;
-&lt;p dir="auto"&gt;&lt;strong&gt;Performance:&lt;/strong&gt;&lt;/p&gt;
-&lt;ul dir="auto"&gt;
-&lt;li&gt;Files on external drives (SSD or HDD, APFS or exFAT) are now memory-mapped instead of being read in full before the preview appears. 4D files open &lt;strong&gt;up to 14× faster&lt;/strong&gt;, and memory use stays low even for files of several hundred MB.&lt;/li&gt;
-&lt;li&gt;Faster first preview of large files: MIQ now tells macOS in advance which parts of a file the preview needs, so they're read in large chunks instead of small pieces.&lt;/li&gt;
-&lt;/ul&gt;
-&lt;p dir="auto"&gt;&lt;strong&gt;New:&lt;/strong&gt;&lt;/p&gt;
-&lt;ul dir="auto"&gt;
-&lt;li&gt;Thumbnails: a &lt;strong&gt;Skip large (compressed) files&lt;/strong&gt; setting controls the size limit above which compressed MGH, MIF and NRRD files keep Finder's standard icon (default 100 MB).&lt;/li&gt;
-&lt;/ul&gt;</description>
-            <enclosure url="https://github.com/marcoduering/MIQ/releases/download/v1.7.0/MIQ.app.zip" length="4640035" type="application/octet-stream" sparkle:edSignature="DxI2UTW5fRy7cvESqCHuAUqg5OIQJ1+aUEGHssAJZ5LtTtlWTNqhMSs52tSXaXsJR1FO0LZhxS7sUa99E5pKBQ==" />
         </item>
     </channel>
 </rss>
