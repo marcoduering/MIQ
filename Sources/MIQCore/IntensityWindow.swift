@@ -105,17 +105,19 @@ enum IntensityWindow {
 
     /// The two array positions a percentile interpolates between, and the weight
     /// between them. Index arithmetic is shared by every path so they cannot drift.
-    private struct PercentilePosition {
+    struct PercentilePosition {
         let lowerIndex: Int
         let upperIndex: Int
         let fraction: Float
     }
 
-    private static func position(count: Int, p: Float) -> PercentilePosition {
+    /// `count` must be positive. The indices are clamped because `Float(count - 1)`
+    /// rounds up for some counts above 2^24, which would put them one past the end.
+    static func position(count: Int, p: Float) -> PercentilePosition {
         let clamped = max(0, min(1, p))
         let position = clamped * Float(count - 1)
-        let lowerIndex = Int(position.rounded(.down))
-        let upperIndex = Int(position.rounded(.up))
+        let lowerIndex = min(Int(position.rounded(.down)), count - 1)
+        let upperIndex = min(Int(position.rounded(.up)), count - 1)
         return PercentilePosition(
             lowerIndex: lowerIndex,
             upperIndex: upperIndex,

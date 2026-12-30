@@ -212,4 +212,13 @@ struct IntensityWindowSortTests {
         let bounds = try #require(IntensityWindow.bounds(for: values, lowerPercentile: 2, upperPercentile: 98))
         #expect(bounds.low >= 100)
     }
+
+    /// `Float(count - 1)` rounds up to `count` for these sizes (above 2^24), which
+    /// without the clamp reads one element past the buffer at the 100th percentile.
+    @Test(arguments: [16_777_220, 30_000_000])
+    func positionStaysInsideLargeBuffers(count: Int) {
+        let position = IntensityWindow.position(count: count, p: 1)
+        #expect(position.lowerIndex == count - 1)
+        #expect(position.upperIndex == count - 1)
+    }
 }
