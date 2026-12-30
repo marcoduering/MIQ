@@ -133,7 +133,8 @@ public struct MIQParser {
         if let budget {
             return (try MIQBinaryReader.gunzip(raw, maxOutputBytes: budget, onInputProgress: onInputProgress), kind, isLocal)
         }
-        return (try MIQBinaryReader.gunzip(raw, onInputProgress: onInputProgress), kind, isLocal)
+        let expectedSize = fullyDecompress ? niftiFullSize(raw: raw, kind: kind) : nil
+        return (try MIQBinaryReader.gunzip(raw, expectedSize: expectedSize ?? 0, onInputProgress: onInputProgress), kind, isLocal)
     }
 
     /// Byte budget covering everything up to and including volume 0 of a
@@ -158,6 +159,16 @@ public struct MIQParser {
             return nil
         }
         return niftiBudget(fromHeaderProbe: probe)
+    }
+
+    /// Uncompressed size of a `.nii.gz` as its header declares it, to size the buffer
+    /// of a full decompression. `nil` for other kinds and unusable headers.
+    private func niftiFullSize(raw: Data, kind: MIQFileKind) -> Int? {
+        guard kind == .niiGz,
+              let probe = try? MIQBinaryReader.gunzip(raw, maxOutputBytes: Self.headerProbeBytes),
+              let header = try? parseNiftiHeader(from: probe) else { return nil }
+        let (size, overflow) = header.voxOffset.addingReportingOverflow(header.fullPayloadBytes)
+        return overflow ? nil : size
     }
 
     /// Volume-0 byte budget (`vox_offset + W·H·D·bytesPerVoxel`) computed from an

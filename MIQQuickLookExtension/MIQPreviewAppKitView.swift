@@ -1067,8 +1067,10 @@ private final class MIQVolumeScrubber: NSView {
     /// is stable for the whole gesture. Insets account for the knob's
     /// half-width on each side so the pill never overlaps the value text or
     /// the view's right edge when seated at the track ends. `nil` when there
-    /// is no room.
+    /// is no room, or when the series is too large to load: the note takes the
+    /// track's place, and there is nothing to drag to.
     private func trackRange() -> (minX: CGFloat, maxX: CGFloat)? {
+        if case .tooLarge = expansion { return nil }
         let widestValue = ("\(count) / \(count)" as NSString).size(withAttributes: [.font: font]).width
         let lineH = min(bounds.height, Self.defaultLineHeight(for: font))
         let knobHalfW = lineH * Self.knobWidthFactor / 2
@@ -1085,6 +1087,8 @@ private final class MIQVolumeScrubber: NSView {
         case .expanding: return base + "  decompressing…"
         // Volumes > 0 show the zero backstop; a new scroll gesture retries.
         case .failed: return base + "  full load failed"
+        case .tooLarge(let bytes):
+            return base + "  too large (\(ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)))"
         }
     }
 

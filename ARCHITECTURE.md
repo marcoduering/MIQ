@@ -22,13 +22,15 @@ Shared by file membership, not a module: `MIQImageBridge.swift` (all three app t
 3. Cache hit: show the cached frame. Large network file: show the "Load Preview" placeholder. Otherwise: cold read.
 4. Cold read: `MIQParser.parse` → `MIQImage` (storage, payload offset, optional element strides) → `MIQVolume.centerPreview` (three centre slices, window, LUT) → `RGBABitmap`. Local files run in a detached task; network files go through `NetworkReadLane`.
 5. MainActor: wrap bitmaps in `NSImage`, nothing else.
-6. Interaction re-renders only the planes whose slice index changed, in a detached task. Stepping past volume 0 of a volume-0-capped file triggers one full re-parse (`fullyDecompress: true`).
+6. Interaction re-renders only the planes whose slice index changed, in a detached task. Stepping past volume 0 of a volume-0-capped file triggers one full re-parse (`fullyDecompress: true`), if the series fits the memory budget.
 
 ## Rules
 
 **Performance**
 - Local files are memory-mapped with `.alwaysMapped` (not `.mappedIfSafe`, which reads external drives in full). Network files are never mapped.
 - Decompress only what the cold preview reads: `.nii.gz` stops after volume 0. `.mgz` and `.mif.gz` must decompress in full (MIF strides can scatter one volume across the file).
+- Stepping past volume 0 of a capped file loads the whole series into memory, so it is refused above half of the Mac's memory (`VolumeExpansionBudget`; not a setting). The preview then stays on volume 0 and the Volumes line says why. Local uncompressed files are mapped and never refused.
+- A full `.nii.gz` decompression sizes its buffer from the header, because growing a `Data` commits up to twice the size.
 - Network reads are chunked, cancelable and I/O-throttled (`IOPOL_THROTTLE`), one at a time, newest request first. A preview on screen never loses its file; only reads no preview wants are dropped. Throttling is per thread, so a throttled read must contain no `await`.
 - Read-ahead (`F_RDADVISE`) is for the preview's local reads only. Keep the compressed read-ahead lead small; `ReadAheadTests` pin the ranges.
 - The thumbnail extension never reads ahead and declines files over the thumbnail size limit whose centre slice would need a full read or decompression.

@@ -49,6 +49,9 @@ public struct MIQHeader: Sendable {
     public var height: Int { dimensions[safe: 1] ?? 1 }
     public var depth: Int { dimensions[safe: 2] ?? 1 }
     public var volumes: Int { max(1, dimensions[safe: 3] ?? 1) }
+    /// Uncompressed size of the whole payload, over *all* dimensions (`volumes` is only
+    /// the 4th). The parsers reject a header whose product overflows.
+    public var fullPayloadBytes: Int { dimensions.reduce(datatype.bytesPerVoxel, *) }
 
     public init(
         littleEndian: Bool,

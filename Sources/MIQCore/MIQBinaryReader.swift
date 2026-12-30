@@ -110,11 +110,20 @@ enum MIQBinaryReader {
     /// system recovers.
     static let inflateCapacityFloor = 1 << 16
 
-    static func initialInflateCapacity(compressedCount: Int, isize: UInt32) -> Int {
+    /// `expectedSize` is what the image header declares, when the caller knows it. It
+    /// undoes the wrap: the result is the smallest size at or above it that agrees with
+    /// ISIZE. Starting from the wrapped hint instead means doubling, and unlike a fresh
+    /// `Data(count:)`, growing one zero-fills (commits) the new space: a 5.7 GB series
+    /// peaked at 11.4 GB. Still only a hint, ignored beyond the ratio bound.
+    static func initialInflateCapacity(compressedCount: Int, isize: UInt32, expectedSize: Int = 0) -> Int {
         var capacity = Int(isize)
         let ratioBound = compressedCount.multipliedReportingOverflow(by: 1100)
         if !ratioBound.overflow {
             capacity = Swift.min(capacity, ratioBound.partialValue)
+            if expectedSize > capacity, expectedSize <= ratioBound.partialValue {
+                let wraps = (expectedSize - Int(isize) + Int(UInt32.max)) >> 32
+                capacity = Swift.min(Int(isize) + wraps << 32, ratioBound.partialValue)
+            }
         }
         return Swift.max(capacity, inflateCapacityFloor)
     }
@@ -138,8 +147,11 @@ enum MIQBinaryReader {
     ///
     /// `onInputProgress` is called with the compressed bytes consumed so far
     /// before each output window — what `ReadAhead.Rolling` follows.
+    ///
+    /// `expectedSize`: see `initialInflateCapacity`.
     static func gunzip(
         _ data: Foundation.Data,
+        expectedSize: Int = 0,
         maxInputWindow: Int = Int(UInt32.max),
         onInputProgress: ((Int) -> Void)? = nil
     ) throws -> Foundation.Data {
@@ -161,7 +173,7 @@ enum MIQBinaryReader {
             bytes.loadUnaligned(fromByteOffset: data.count - 4, as: UInt32.self)
         }.littleEndian
 
-        var capacity = initialInflateCapacity(compressedCount: data.count, isize: isize)
+        var capacity = initialInflateCapacity(compressedCount: data.count, isize: isize, expectedSize: expectedSize)
         var output = Data(count: capacity)
         var produced = 0
         var status: Int32 = Z_OK

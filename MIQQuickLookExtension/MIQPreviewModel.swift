@@ -21,6 +21,9 @@ final class MIQPreviewModel {
         let windowBounds: MIQIntensityWindowBounds?
         let segmentationLut: SegmentationLut?
         let centerCursor: MIQVolumeCursor
+        /// Set when loading every volume would exceed `VolumeExpansionBudget`: the
+        /// full size, for the note in the Volumes line.
+        let tooLargeToExpandBytes: Int?
     }
 
     enum State {
@@ -59,13 +62,16 @@ final class MIQPreviewModel {
     /// past volume 0; until `.expanded`, volumes > 0 render the zero backstop.
     /// `.failed` keeps volumes > 0 on the backstop *without* retrying on every
     /// step (no storm), but is reset to `.pending` at the next scroll-gesture
-    /// start so a transient failure isn't permanent for the session.
-    private enum ExpansionState {
+    /// start so a transient failure isn't permanent for the session. `.tooLarge` is
+    /// permanent: the series exceeds `VolumeExpansionBudget`, so the preview stays on
+    /// volume 0.
+    private enum ExpansionState: Equatable {
         case notNeeded
         case pending
         case expanding
         case expanded
         case failed
+        case tooLarge(bytes: Int)
     }
 
     var state: State = .idle
@@ -169,8 +175,27 @@ final class MIQPreviewModel {
     /// `.nii`/`.nii.gz` on a network volume via the bounded-prefix read) hides
     /// volumes > 0 until expanded. Detected from the actual payload rather than the
     /// file kind, so the bounded uncompressed `.nii` case isn't missed.
-    private static func needsExpansion(volume: MIQVolume) -> Bool {
+    private nonisolated static func needsExpansion(volume: MIQVolume) -> Bool {
         volume.volumes > 1 && !volume.containsAllVolumes
+    }
+
+    private static func initialExpansionState(for state: InteractivePreviewState) -> ExpansionState {
+        guard needsExpansion(volume: state.volume) else { return .notNeeded }
+        return state.tooLargeToExpandBytes.map { .tooLarge(bytes: $0) } ?? .pending
+    }
+
+    /// The series' full size if loading it would exceed the memory budget, else `nil`.
+    /// Stats the file, so off the MainActor only.
+    private nonisolated static func tooLargeToExpandBytes(volume: MIQVolume, fileURL: URL) -> Int? {
+        guard needsExpansion(volume: volume), let kind = MIQFileKind(url: fileURL) else { return nil }
+        let fullSize = volume.image.header.fullPayloadBytes
+        let exceeded = VolumeExpansionBudget.isExceeded(
+            fullSizeBytes: fullSize,
+            fileSizeBytes: (try? fileURL.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0,
+            isCompressed: kind.isCompressed,
+            isLocal: VolumeLocation.isLocal(fileURL)
+        )
+        return exceeded ? fullSize : nil
     }
 
     /// - Parameters:
@@ -386,6 +411,7 @@ final class MIQPreviewModel {
     var currentVolumeIndex: Int { currentCursor?.t ?? 0 }
 
     private func applyVolume(_ requestedT: Int, interactiveState: InteractivePreviewState) {
+        if case .tooLarge = expansionState { return }
         let cursor = currentCursor ?? interactiveState.centerCursor
         let nextT = max(0, min(interactiveState.volume.volumes - 1, requestedT))
         guard nextT != cursor.t else { return }
@@ -401,18 +427,21 @@ final class MIQPreviewModel {
     }
 
     /// What the Volumes line says about the lazy 4D expansion: nothing, a
-    /// "decompressing" affordance while it runs, or that it failed — without the
-    /// last, volumes > 0 render the zero backstop with no explanation.
-    enum VolumeExpansionStatus {
+    /// "decompressing" affordance while it runs, that it failed — without which
+    /// volumes > 0 render the zero backstop with no explanation — or that the series
+    /// is too large to load.
+    enum VolumeExpansionStatus: Equatable {
         case idle
         case expanding
         case failed
+        case tooLarge(bytes: Int)
     }
 
     var volumeExpansionStatus: VolumeExpansionStatus {
         switch expansionState {
         case .expanding: return .expanding
         case .failed: return .failed
+        case .tooLarge(let bytes): return .tooLarge(bytes: bytes)
         case .notNeeded, .pending, .expanded: return .idle
         }
     }
@@ -591,7 +620,7 @@ final class MIQPreviewModel {
         // Fresh parse installs a new volume — drop any per-timepoint windows
         // memoized against the previous one.
         perVolumeWindowCache = [:]
-        expansionState = Self.needsExpansion(volume: raw.interactiveState.volume) ? .pending : .notNeeded
+        expansionState = Self.initialExpansionState(for: raw.interactiveState)
         currentCursor = raw.interactiveState.centerCursor
         displayedCursor = raw.interactiveState.centerCursor
         metadataEntries = raw.metadataEntries
@@ -667,7 +696,7 @@ final class MIQPreviewModel {
                 self.interactiveState = interactiveState
                 self.lastAppliedAutoBounds = interactiveState.segmentationLut == nil ? interactiveState.windowBounds : nil
                 self.perVolumeWindowCache = [:]
-                self.expansionState = Self.needsExpansion(volume: interactiveState.volume) ? .pending : .notNeeded
+                self.expansionState = Self.initialExpansionState(for: interactiveState)
                 self.currentCursor = interactiveState.centerCursor
                 self.displayedCursor = interactiveState.centerCursor
                 self.onChange?()
@@ -907,7 +936,8 @@ final class MIQPreviewModel {
                 maxDimension: maxDimension,
                 windowBounds: preview.windowBounds,
                 segmentationLut: preview.segmentationLut,
-                centerCursor: volume.centerCursor()
+                centerCursor: volume.centerCursor(),
+                tooLargeToExpandBytes: tooLargeToExpandBytes(volume: volume, fileURL: fileURL)
             )
             // Expand to RGBA here, inside the detached task — the MainActor
             // then only wraps the buffers in CGImage/NSImage.
@@ -942,12 +972,13 @@ final class MIQPreviewModel {
         try withSecurityScopedAccess(to: fileURL) {
             let image = try parser.parse(url: fileURL)
             let volume = MIQVolume(image: image)
-            return makeInteractiveState(volume: volume, options: options, maxDimension: maxDimension)
+            return makeInteractiveState(volume: volume, fileURL: fileURL, options: options, maxDimension: maxDimension)
         }
     }
 
     private nonisolated static func makeInteractiveState(
         volume: MIQVolume,
+        fileURL: URL,
         options: RenderingOptions,
         maxDimension: Int
     ) -> InteractivePreviewState {
@@ -961,7 +992,8 @@ final class MIQPreviewModel {
             maxDimension: maxDimension,
             windowBounds: center.windowBounds,
             segmentationLut: center.segmentationLut,
-            centerCursor: volume.centerCursor()
+            centerCursor: volume.centerCursor(),
+            tooLargeToExpandBytes: tooLargeToExpandBytes(volume: volume, fileURL: fileURL)
         )
     }
 
@@ -985,7 +1017,8 @@ final class MIQPreviewModel {
                 maxDimension: maxDimension,
                 windowBounds: windowBounds,
                 segmentationLut: segmentationLut,
-                centerCursor: volume.centerCursor()
+                centerCursor: volume.centerCursor(),
+                tooLargeToExpandBytes: nil
             )
         }
     }
