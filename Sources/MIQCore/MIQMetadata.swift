@@ -58,10 +58,9 @@ public struct MIQMetadata: Sendable {
         let sep = " \(Self.separator) "
         dimensions = "\(header.width)\(sep)\(header.height)\(sep)\(header.depth)"
 
-        let x = header.pixdim[safe: 1] ?? 1
-        let y = header.pixdim[safe: 2] ?? 1
-        let z = header.pixdim[safe: 3] ?? 1
-        spacing = String(format: "%.2f\(sep)%.2f\(sep)%.2f mm", x, y, z)
+        spacing = (1...3)
+            .map { Self.formatSpacing(header.pixdim[safe: $0] ?? 1) }
+            .joined(separator: sep) + " \(header.spatialUnit.rawValue)"
 
         datatype = header.datatypeLabel ?? header.datatype.label
         volumes = header.volumes
@@ -73,6 +72,17 @@ public struct MIQMetadata: Sendable {
             header.conflictingQformOrientation.map { "\(label) (qform: \($0))" } ?? label
         }
         comment = header.comment.map(Self.displayComment)
+    }
+
+    /// Two decimals, or three when needed ("0.70", "0.125"). Below 0.01 that would
+    /// leave few or no digits (a 1.2 mm voxel given in metres), so three significant
+    /// ones are shown instead.
+    static func formatSpacing(_ value: Float) -> String {
+        if value != 0, abs(value) < 0.01 {
+            return String(format: "%.3g", value)
+        }
+        let text = String(format: "%.3f", value)
+        return text.hasSuffix("0") ? String(text.dropLast()) : text
     }
 
     /// At most this many comment lines are shown, plus a "…" line when cut. The

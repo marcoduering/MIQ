@@ -42,6 +42,8 @@ public struct MIQHeader: Sendable {
     /// readout. Set by MIF and NRRD; `nil` for the formats whose axes are MIQ's
     /// (NIfTI, MGH, MetaImage).
     public let fileIndexAxes: FileIndexAxes?
+    /// Unit of `pixdim[1...3]`. Only NIfTI declares one; everything else is mm.
+    public let spatialUnit: SpatialUnit
 
     public var width: Int { dimensions[safe: 0] ?? 1 }
     public var height: Int { dimensions[safe: 1] ?? 1 }
@@ -66,7 +68,8 @@ public struct MIQHeader: Sendable {
         orientationFrame: OrientationFrame? = nil,
         conflictingQformOrientation: String? = nil,
         comment: String? = nil,
-        fileIndexAxes: FileIndexAxes? = nil
+        fileIndexAxes: FileIndexAxes? = nil,
+        spatialUnit: SpatialUnit = .millimetre
     ) {
         self.littleEndian = littleEndian
         self.dimensions = dimensions
@@ -86,6 +89,7 @@ public struct MIQHeader: Sendable {
         self.conflictingQformOrientation = conflictingQformOrientation
         self.comment = comment
         self.fileIndexAxes = fileIndexAxes
+        self.spatialUnit = spatialUnit
     }
 
     /// The voxel at MIQ's (x, y, z, t) as the file indexes it, counted from 0, in
@@ -104,6 +108,23 @@ public struct MIQHeader: Sendable {
             index[axes.fileAxis[axis]] = axes.reversed[axis] ? (dimensions[axis] - 1 - value) : value
         }
         return index
+    }
+}
+
+/// Unit of the voxel spacing, for display only.
+public enum SpatialUnit: String, Sendable {
+    case metre = "m"
+    case millimetre = "mm"
+    case micrometre = "\u{00B5}m"
+
+    /// NIfTI `xyzt_units`: the low 3 bits hold the spatial unit. Unknown (0) and
+    /// undefined codes read as mm.
+    init(niftiUnits: Int) {
+        switch niftiUnits & 0x07 {
+        case 1: self = .metre
+        case 3: self = .micrometre
+        default: self = .millimetre
+        }
     }
 }
 

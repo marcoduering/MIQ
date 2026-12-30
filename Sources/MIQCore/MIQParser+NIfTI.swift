@@ -84,7 +84,8 @@ extension MIQParser {
             srowZ: srowZ,
             orientationFrame: orientationFrame,
             conflictingQformOrientation: conflictingQform,
-            comment: Self.headerComment(data, offset: 148, length: 80)
+            comment: Self.headerComment(data, offset: 148, length: 80),
+            spatialUnit: SpatialUnit(niftiUnits: Int(data[data.startIndex + 123]))
         )
     }
 
@@ -136,7 +137,8 @@ extension MIQParser {
             formatLabel: compressed ? "Compressed NIfTI-2" : "NIfTI-2",
             orientationFrame: orientationFrame,
             conflictingQformOrientation: conflictingQform,
-            comment: Self.headerComment(data, offset: 240, length: 80)
+            comment: Self.headerComment(data, offset: 240, length: 80),
+            spatialUnit: SpatialUnit(niftiUnits: Int(MIQBinaryReader.int32(data, 500, littleEndian: littleEndian)))
         )
     }
 
